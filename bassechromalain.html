@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0e0b0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Basses accordéon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un instrument, sobre, prêt à jouer dès l'ouverture
+   IDEA: la plaque de basses d'un accordéon — le carton découpé posé sur la laque noire
+   PICTURE: le clavier lui-même, à la largeur de l'écran, sur une plaque en parallélogramme
+   COLOUR and TYPE: laque noire, boutons ivoire, rouge accordéon à l'appui ; Barlow Condensed
+   LAYOUT: barre fine en haut (notes jouées, ⇅, réglages), clavier, ascenseur sur le côté */
+:root{color-scheme:dark;--lak:#0e0b0c;--plate:#241c1f;--edge:#3d3135;--ivory:#f3ecdf;--ink:#1b1416;--red:#c8102e;--txt:#f3ecdf;--mut:#a89c95}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--lak);color:var(--txt);overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.45 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(120% 80% at 30% 0%,#251c1f 0%,var(--lak) 62%)}
+#bar{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;border-bottom:1px solid #241c1f}
+#readout{flex:1;color:var(--mut);font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#readout b{color:var(--txt);font-weight:700;margin-right:.35em}
+#readout.play{color:#ff8a98;font-size:21px;font-weight:700}
+.ib{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:rgba(36,28,31,.9);display:grid;place-items:center;cursor:pointer}
+.ib.sel{background:var(--ivory);color:var(--ink);border-color:var(--ivory)}
+#main{flex:1;min-height:0;display:flex}
+#main.g{flex-direction:row-reverse}
+#scroller{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+#scroller::-webkit-scrollbar{display:none}
+#board{position:relative;width:100%;touch-action:none}
+#plate{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rail{flex:none;width:46px;position:relative;touch-action:none;background:linear-gradient(90deg,#140f11,#1b1517);border-left:1px solid #241c1f;cursor:grab}
+#main.g #rail{border-left:0;border-right:1px solid #241c1f}
+#thumb{position:absolute;left:7px;right:7px;top:0;min-height:44px;border-radius:16px;background:linear-gradient(90deg,#3a2f32,#4a3d41);border:1px solid #5a4a4f;display:grid;place-items:center}
+#thumb::after{content:"";width:14px;height:12px;background:repeating-linear-gradient(180deg,#a89c95 0 2px,transparent 2px 5px);border-radius:1px;opacity:.8}
+#thumb.on{background:linear-gradient(90deg,#8d0b20,var(--red))}
+.k{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:.1em;pointer-events:none;
+ background:radial-gradient(circle at 36% 30%,#fffaf0 0%,var(--ivory) 42%,#cdc3b2 100%);color:var(--ink);font-weight:700;line-height:.95;letter-spacing:-.01em;
+ box-shadow:0 3px 0 #8d8377,0 6px 12px rgba(0,0,0,.6),inset 0 -2px 3px rgba(0,0,0,.14);transition:transform .04s,background .04s,box-shadow .04s}
+.k.ch{background:radial-gradient(circle at 36% 30%,#f4f0ea 0%,#dcd5cb 45%,#b3aa9d 100%);font-weight:600}
+.k.st{flex-direction:column;gap:.06em}
+.k.mk::after{content:"";position:absolute;bottom:11%;left:50%;width:13%;height:13%;margin-left:-6.5%;border-radius:50%;background:rgba(0,0,0,.16);box-shadow:inset 0 1px 1px rgba(0,0,0,.45)}
+.k.on{background:radial-gradient(circle at 40% 34%,#ff4a5f 0%,var(--red) 55%,#7d0a1c 100%);color:#fff;transform:translateY(2px) scale(.95);box-shadow:0 1px 0 #5a0714,0 2px 6px rgba(0,0,0,.6),0 0 18px rgba(200,16,46,.55)}
+.k span{display:block;white-space:nowrap}
+.ib:focus-visible,.seg button:focus-visible,.acts button:focus-visible,#go:focus-visible,#close:focus-visible{outline:2px solid #ff4a5f;outline-offset:2px}
+</style>
+<main id="app">
+ <header id="bar">
+  <div id="readout"></div>
+  <button class="ib" id="flip" aria-label="Retourner haut et bas"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg></button>
+  <button class="ib" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/></svg></button>
+ </header>
+ <div id="main">
+  <div id="scroller"><div id="board" aria-label="Clavier main gauche"><svg id="plate" aria-hidden="true"></svg></div></div>
+  <div id="rail" aria-label="Ascenseur : glisser pour faire défiler le clavier"><div id="thumb"></div></div>
+ </div>
+</main>
+
+<style>
+#start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:rgba(14,11,12,.84);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);touch-action:manipulation}
+#start .card{max-width:340px;text-align:center}
+#start h1{font-size:44px;line-height:1.02;margin:0 0 14px;font-weight:700;text-wrap:balance}
+#start p{margin:0 0 26px;color:var(--mut);font-size:17px}
+#go{min-height:58px;padding:0 34px;border:0;border-radius:29px;background:var(--red);color:#fff;font-size:22px;font-weight:700;box-shadow:0 4px 0 #6e0817,0 10px 24px rgba(200,16,46,.35);cursor:pointer}
+#go:active{transform:translateY(2px);box-shadow:0 2px 0 #6e0817}
+.inst{display:block;margin:16px auto 0;min-height:48px;padding:0 22px;border-radius:24px;border:1px solid var(--ivory);background:transparent;font-size:18px;font-weight:600;cursor:pointer}
+</style>
+<div id="start">
+ <div class="card">
+  <h1>Basses d'accordéon chromatique</h1>
+  <p>60 boutons, main gauche. Appuie et garde le doigt : la note tient. Plusieurs doigts à la fois. Fais défiler avec l'ascenseur sur le côté.</p>
+  <button id="go">Toucher pour jouer</button>
+  <button class="inst" id="inst" hidden>Installer sur l'écran d'accueil</button>
+ </div>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;touch-action:manipulation}
+.panel{width:100%;max-width:520px;max-height:92%;overflow:auto;touch-action:pan-y;background:#1d1719;border:1px solid var(--edge);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom))}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.hd h2{margin:0;font-size:26px}
+#close{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:#2a2225;font-size:26px;line-height:1;cursor:pointer}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr);align-items:center;gap:10px;padding:7px 0}
+.row>span{color:var(--mut);font-size:17px}
+.row>span output{display:block;color:var(--txt);font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-height:44px;padding:0 8px;border:1px solid var(--edge);border-radius:10px;background:#2a2225;font-size:17px;font-weight:600;cursor:pointer}
+.seg button.sel{background:var(--ivory);color:var(--ink);border-color:var(--ivory)}
+input[type=range]{width:100%;height:44px;accent-color:var(--red);touch-action:pan-x}
+.hint{margin:2px 0 6px;color:var(--mut);font-size:15px;line-height:1.3}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
+.acts button{flex:1 1 140px;min-height:46px;border-radius:12px;border:1px solid var(--edge);background:#2a2225;font-size:17px;font-weight:600;cursor:pointer}
+.acts #stop{background:#3a1117;border-color:#5a1a24}
+</style>
+<div id="sheet" hidden>
+ <div class="panel" role="dialog" aria-modal="true" aria-labelledby="st">
+  <div class="hd"><h2 id="st">Réglages</h2><button id="close" aria-label="Fermer">×</button></div>
+  <div class="row"><span>Symétries</span><div class="seg"><button data-t="hb">Haut ↕ bas</button><button data-t="gd">Gauche ↔ droite</button></div></div>
+  <div class="row"><span>Sens</span><div class="seg" data-k="pay"><button data-v="0">Portrait</button><button data-v="1">Paysage</button></div></div>
+  <p class="hint" id="layhint"></p>
+  <div class="row"><span>Taille des boutons <output id="sizev"></output></span><input type="range" id="size" min="40" max="100" step="5" aria-label="Taille des boutons"></div>
+  <p class="hint">100 % : le clavier prend toute la largeur de l'écran.</p>
+  <div class="row"><span>Ascenseur</span><div class="seg" data-k="side"><button data-v="g">À gauche</button><button data-v="d">À droite</button></div></div>
+  <div class="row"><span>Noms</span><div class="seg" data-k="nm"><button data-v="abc">C D E</button><button data-v="lat">Do Ré Mi</button></div></div>
+  <div class="row"><span>Son</span><div class="seg" data-k="tim"><button data-v="neo">Diato néo-trad</button><button data-v="doux">Doux</button></div></div>
+  <div class="row"><span>Octave basses</span><div class="seg" data-k="ob"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
+  <div class="row"><span>Octave accords</span><div class="seg" data-k="oc"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
+  <div class="row"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Volume"></div>
+  <div class="acts"><button id="fs">Plein écran</button><button id="stop">Tout couper</button></div>
+  <div class="row"><span>Écran d'accueil</span><p class="hint" id="insttxt"></p></div>
+  <button class="inst" id="inst2" hidden>Installer sur l'écran d'accueil</button>
+  <p class="hint">Glisse d'un bouton à l'autre pour enchaîner sans relever le doigt. Basses simples de Mi2 à Ré♯3, boutons à deux notes de Mi3 à Ré♯4 (à l'octave 0). Le petit creux marque le Do de la rangée du milieu.</p>
+ </div>
+</div>
+
+<script>
+{
+/* ---------- Relevé du carton : colonnes de gauche à droite sur la photo, boutons de haut en bas ---------- */
+const CARTON=[
+ 'C#G# G#D# D#A# A#F FC CG GD DA AE EB BF# F#C#',
+ 'FG# CD# GA# DF AC EG BD F#A C#E G#B D#F# A#C#',
+ 'C# G# D# A# F C G D A E B F#',
+ 'F C G D A E B F# C# G# D# A#',
+ 'A E B F# C# G# D# A# F C G D'];
+const PC={C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,B:11};
+const ABC=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const LAT=['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+
+const keys=[];
+CARTON.forEach((line,c)=>line.split(' ').forEach((s,r)=>{
+ const pcs=s.match(/[A-G]#?/g).map(n=>PC[n]);
+ keys.push({c,r,pcs,ch:pcs.length>1,Y:r+(4-c)/2,mk:c===2&&s==='C'});
+}));
+
+/* ---------- Réglages (hb/gd : symétries par rapport à la photo du carton) ---------- */
+const DEF={hb:0,gd:0,pay:0,size:1,side:'d',nm:'abc',tim:'neo',ob:0,oc:0,vol:.8};
+const S={...DEF};
+const SKEY='basses-accordeon-v3';
+try{const o=JSON.parse(localStorage.getItem(SKEY)||'{}');for(const k in DEF)if(k in o&&typeof o[k]===typeof DEF[k])S[k]=o[k];}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S));}catch(e){}};
+const names=()=>S.nm==='lat'?LAT:ABC;
+
+/* ---------- Géométrie ---------- */
+const $=id=>document.getElementById(id);
+const main=$('main'),scroller=$('scroller'),board=$('board'),plate=$('plate'),rail=$('rail'),thumb=$('thumb'),readout=$('readout');
+keys.forEach(k=>{const el=document.createElement('div');el.className='k'+(k.ch?' ch':'')+(k.mk?' mk':'');board.appendChild(el);k.el=el;});
+const CROSS=.9,KD=.92,PADF=.14,M=6,UCAP=110;  /* écart entre colonnes = 0,9 × écart dans une colonne ; bouton = 0,92 × écart */
+let R=20,reach=40;
+
+function tf(k){
+ let gx=k.c,gy=k.Y;
+ if(S.gd)gx=4-gx;
+ if(S.hb)gy=13-gy;
+ return S.pay?[13-gy,gx]:[gx,gy];
+}
+const spanX=()=>S.pay?13:4*CROSS, spanY=()=>S.pay?4*CROSS:13;
+const unitFor=W=>Math.min((W-2*M)/(spanX()+KD+2*PADF),UCAP)*S.size;
+const heightFor=u=>(spanY()+KD+2*PADF)*u+2*M;
+
+function layout(){
+ const H=scroller.clientHeight,full=main.clientWidth;
+ if(!H||!full)return;
+ main.classList.toggle('g',S.side==='g');
+ let W=full,u=unitFor(W);
+ const need=heightFor(u)>H+1;
+ rail.hidden=!need;
+ if(need){W=full-46;u=unitFor(W);}
+ const bh=Math.max(H,heightFor(u));
+ board.style.height=bh+'px';
+ const sx=S.pay?u:u*CROSS,sy=S.pay?u*CROSS:u;
+ const ox=(W-spanX()*u)/2,oy=(bh-spanY()*u)/2;
+ keys.forEach(k=>{const[gx,gy]=tf(k);k.x=ox+gx*sx;k.y=oy+gy*sy;});
+ const D=KD*u;R=D/2;reach=Math.max(sx,sy)*.8;
+ keys.forEach(k=>{const s=k.el.style;s.width=s.height=D+'px';s.left=(k.x-R)+'px';s.top=(k.y-R)+'px';});
+ label();drawPlate(W,bh);syncThumb();hint();
+}
+function label(){
+ const D=R*2;
+ keys.forEach(k=>{
+  const nm=k.pcs.map(p=>names()[p]),st=k.ch&&S.nm==='lat';
+  k.el.classList.toggle('st',st);
+  k.el.innerHTML=nm.map(n=>'<span>'+n+'</span>').join('');
+  k.el.style.fontSize=(D*(k.ch?(st?.25:.3):(S.nm==='lat'?.3:.4)))+'px';
+ });
+}
+function drawPlate(W,H){
+ const at=(c,r)=>keys[c*12+r];
+ const p=[at(0,0),at(0,11),at(4,11),at(4,0)].map(k=>k.x.toFixed(1)+','+k.y.toFixed(1)).join(' ');
+ const w=(R+PADF/KD*2*R)*2;
+ plate.setAttribute('viewBox','0 0 '+W+' '+H);
+ plate.innerHTML='<polygon points="'+p+'" fill="#3d3135" stroke="#3d3135" stroke-width="'+(w+3)+'" stroke-linejoin="round"/>'+
+  '<polygon points="'+p+'" fill="#241c1f" stroke="#241c1f" stroke-width="'+w+'" stroke-linejoin="round"/>';
+}
+function hint(){
+ const tl=keys.reduce((a,k)=>k.x+k.y<a.x+a.y?k:a),tr=keys.reduce((a,k)=>k.y-k.x<a.y-a.x?k:a);
+ const n=k=>k.pcs.map(p=>names()[p]).join('');
+ $('layhint').textContent='En haut à gauche : '+n(tl)+' · en haut à droite : '+n(tr)+'. Le bouton ⇅ de la barre retourne haut et bas.';
+}
+
+/* ---------- Ascenseur ---------- */
+function syncThumb(){
+ if(rail.hidden)return;
+ const sh=scroller.scrollHeight,ch=scroller.clientHeight,th=rail.clientHeight;
+ const h=Math.max(44,th*ch/Math.max(sh,1));
+ thumb.style.height=h+'px';
+ thumb.style.top=((th-h)*(scroller.scrollTop/Math.max(1,sh-ch)))+'px';
+}
+function setThumb(t){
+ const th=rail.clientHeight,h=thumb.offsetHeight;
+ const f=Math.min(1,Math.max(0,t/Math.max(1,th-h)));
+ scroller.scrollTop=f*(scroller.scrollHeight-scroller.clientHeight);
+ syncThumb();
+}
+scroller.addEventListener('scroll',syncThumb,{passive:true});
+let drag=null;
+rail.addEventListener('pointerdown',e=>{
+ e.preventDefault();if(drag)return;
+ const y=e.clientY-rail.getBoundingClientRect().top,t=thumb.offsetTop,h=thumb.offsetHeight;
+ if(y<t||y>t+h)setThumb(y-h/2);
+ drag={id:e.pointerId,y0:e.clientY,t0:thumb.offsetTop};
+ thumb.classList.add('on');
+ try{rail.setPointerCapture(e.pointerId);}catch(_){}
+});
+rail.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)setThumb(drag.t0+e.clientY-drag.y0);});
+const endDrag=e=>{if(drag&&e.pointerId===drag.id){drag=null;thumb.classList.remove('on');}};
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>rail.addEventListener(t,endDrag));
+
+/* ---------- Son : anches synthétisées ---------- */
+let ctx=null,master=null;const waves={};
+function initAudio(){
+ if(ctx)return;
+ try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ try{ctx=new AC({latencyHint:'interactive'});}catch(e){ctx=new AC();}
+ /* couleur « boisée » d'un diato néo-trad : corps dans le grave, un peu de mordant d'anche vers 1 kHz, aigus adoucis */
+ const bq=(type,f,g,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.gain.value=g;n.Q.value=q;return n;};
+ const body=bq('lowshelf',180,3,.7),bite=bq('peaking',1000,2.5,.9),lp=bq('lowpass',3600,0,.6);
+ const cp=ctx.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=10;cp.ratio.value=8;cp.attack.value=.003;cp.release.value=.2;
+ master=ctx.createGain();master.gain.value=S.vol;
+ master.connect(body);body.connect(bite);bite.connect(lp);lp.connect(cp);cp.connect(ctx.destination);
+ const mk=(f,n)=>{const re=new Float32Array(n+1),im=new Float32Array(n+1);for(let k=1;k<=n;k++)im[k]=f(k);return ctx.createPeriodicWave(re,im);};
+ /* anche libre : harmoniques riches, 2e et 3e harmoniques marquées */
+ waves.neo=mk(k=>Math.pow(k,-.85)*(1+.35*Math.exp(-((k-3)**2)/2))*Math.exp(-(k-1)/26),32);
+ waves.doux=mk(k=>Math.pow(k,-1.8),10);
+ const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0);
+}
+function wake(){if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const midi=(pc,ch)=>(ch?52+12*S.oc:40+12*S.ob)+((pc-4+12)%12);
+function startVoice(k){
+ if(!ctx)return null;
+ const t=ctx.currentTime,vg=ctx.createGain();
+ /* attaque au soufflet : montée rapide, léger appui, puis stabilisation */
+ vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(1.07,t+.03);vg.gain.setTargetAtTime(1,t+.03,.05);vg.connect(master);
+ /* accordage sec (pas de musette) : basses sur deux voix à l'octave + une pointe d'aigu pour les haut-parleurs de téléphone */
+ const ranks=k.ch?[[0,.13,0],[12,.05,.5]]:[[0,.26,0],[12,.2,.5],[24,.035,0]];
+ const oscs=[];
+ k.pcs.forEach(pc=>{const m=midi(pc,k.ch);ranks.forEach(([o,g,det])=>{
+  const osc=ctx.createOscillator(),og=ctx.createGain();
+  osc.setPeriodicWave(waves[S.tim]||waves.neo);osc.frequency.value=hz(m+o);osc.detune.value=det;og.gain.value=g;
+  osc.connect(og);og.connect(vg);osc.start(t);oscs.push(osc);
+ });});
+ return{vg,oscs};
+}
+function stopVoice(v){
+ if(!v)return;
+ const t=ctx.currentTime,g=v.vg.gain;
+ if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);else{const cur=g.value;g.cancelScheduledValues(t);g.setValueAtTime(cur,t);}
+ g.setTargetAtTime(0,t,.04);
+ v.oscs.forEach(o=>{try{o.stop(t+.3);}catch(e){}});
+ setTimeout(()=>{try{v.vg.disconnect();}catch(e){}},500);
+}
+
+/* ---------- Appuis multiples ---------- */
+const cnt=new Array(keys.length).fill(0),vox=new Array(keys.length).fill(null),active=new Map();
+function press(i){if(cnt[i]++===0){keys[i].el.classList.add('on');vox[i]=startVoice(keys[i]);show();}}
+function release(i){if(cnt[i]>0&&--cnt[i]===0){keys[i].el.classList.remove('on');stopVoice(vox[i]);vox[i]=null;show();}}
+function releaseAll(){active.clear();cnt.forEach((c,i)=>{if(c>0){cnt[i]=1;release(i);}});}
+function show(){
+ const on=keys.filter((k,i)=>cnt[i]>0);
+ readout.classList.toggle('play',on.length>0);
+ if(!on.length)readout.innerHTML='<b>Basses</b>accordéon';
+ else readout.textContent=on.map(k=>k.pcs.map(p=>names()[p]).join(' ')).join(' · ');
+}
+function near(x,y){let bi=-1,bd=1e9;for(let i=0;i<keys.length;i++){const d=Math.hypot(keys[i].x-x,keys[i].y-y);if(d<bd){bd=d;bi=i;}}return[bi,bd];}
+function pos(e){const r=board.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
+
+board.addEventListener('pointerdown',e=>{
+ e.preventDefault();if(!ctx)initAudio();wake();
+ const[x,y]=pos(e),[i,d]=near(x,y),k=d<reach?i:-1;
+ active.set(e.pointerId,k);if(k>=0)press(k);
+ try{board.setPointerCapture(e.pointerId);}catch(_){}
+});
+board.addEventListener('pointermove',e=>{
+ if(!active.has(e.pointerId))return;
+ const[x,y]=pos(e),[i,d]=near(x,y),old=active.get(e.pointerId);
+ let k=old;
+ if(i!==old&&d<R*.95)k=i;
+ else if(old>=0&&Math.hypot(keys[old].x-x,keys[old].y-y)>reach*1.4)k=-1;
+ if(k!==old){if(k>=0)press(k);if(old>=0)release(old);active.set(e.pointerId,k);}
+});
+const end=e=>{if(!active.has(e.pointerId))return;const old=active.get(e.pointerId);active.delete(e.pointerId);if(old>=0)release(old);};
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>board.addEventListener(t,end));
+[board,rail].forEach(el=>['touchstart','touchmove','touchend'].forEach(t=>el.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();},{passive:false})));
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- Écran allumé, sons coupés si on quitte ---------- */
+let started=false;
+async function lock(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll();else if(started){lock();wake();}});
+window.addEventListener('blur',releaseAll);
+
+/* ---------- Installation sur l'écran d'accueil + plein écran ---------- */
+const standalone=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const web=/^https?:$/.test(location.protocol);
+function icon(n){
+ const c=document.createElement('canvas');c.width=c.height=n;
+ const g=c.getContext('2d'),s=n/512;
+ g.fillStyle='#0e0b0c';g.fillRect(0,0,n,n);
+ g.translate(256*s,256*s);g.scale(1.25,1.25);g.translate(-256*s,-278*s);
+ const P=[[176,150],[176,342],[336,406],[336,214]];
+ g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s));g.closePath();
+ g.fillStyle=g.strokeStyle='#241c1f';g.lineWidth=78*s;g.lineJoin='round';g.fill();g.stroke();
+ for(let j=0;j<3;j++)for(let i=0;i<4;i++){
+  const x=(176+80*j)*s,y=(150+32*j+64*i)*s,r=27*s,red=j===1&&i===1;
+  const gr=g.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r);
+  gr.addColorStop(0,red?'#ff4a5f':'#fffaf0');gr.addColorStop(1,red?'#8d0b20':'#cdc3b2');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+ }
+ return c.toDataURL('image/png');
+}
+if(web){
+ try{
+  const i192=icon(192),i512=icon(512);
+  const base=location.href.split('#')[0],scope=base.replace(/[^\/]*$/,'');
+  const man={name:'Basses accordéon chromatique',short_name:'Basses',start_url:base,scope,display:'fullscreen',background_color:'#0e0b0c',theme_color:'#0e0b0c',
+   icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+  const l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man));document.head.appendChild(l);
+  const a=document.createElement('link');a.rel='apple-touch-icon';a.href=icon(180);document.head.appendChild(a);
+ }catch(e){}
+}
+let bip=null;
+const instBtns=[$('inst'),$('inst2')];
+function instUI(){
+ const sa=standalone();
+ instBtns.forEach(b=>b.hidden=!bip||sa);
+ $('insttxt').textContent=sa?'Installée : elle s\'ouvre en plein écran depuis son icône.':
+  !web?'Pour l\'installer, ouvre la page depuis une adresse https (ton GitHub, par exemple). Depuis le fichier local, le téléphone ne propose pas l\'installation, mais le plein écran se met en route quand tu touches « Toucher pour jouer » (Android).':
+  bip?'Touche le bouton ci-dessous pour mettre l\'icône sur l\'écran d\'accueil.':
+  'Android (Chrome) : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ». iPhone (Safari) : bouton Partager puis « Sur l\'écran d\'accueil ».';
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instUI();});
+window.addEventListener('appinstalled',()=>{bip=null;instUI();});
+instBtns.forEach(b=>b.addEventListener('click',async()=>{if(!bip)return;try{bip.prompt();await bip.userChoice;}catch(e){}bip=null;instUI();}));
+instUI();
+
+$('go').addEventListener('click',()=>{
+ initAudio();wake();started=true;lock();$('start').hidden=true;
+ const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
+ if(rf&&!standalone()&&!(document.fullscreenElement||document.webkitFullscreenElement)){try{const p=rf.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+});
+
+/* ---------- Barre et panneau de réglages ---------- */
+const sheet=$('sheet'),vol=$('vol'),size=$('size');
+function sync(){
+ document.querySelectorAll('.seg[data-k]').forEach(g=>g.querySelectorAll('button').forEach(b=>{const on=String(S[g.dataset.k])===b.dataset.v;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);}));
+ document.querySelectorAll('[data-t]').forEach(b=>{const on=!!S[b.dataset.t];b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);});
+ $('flip').classList.toggle('sel',!!S.hb);
+ vol.value=S.vol;size.value=Math.round(S.size*100);$('sizev').textContent=Math.round(S.size*100)+' %';
+}
+function relayout(){releaseAll();layout();sync();}
+document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const k=g.dataset.k;let v=b.dataset.v;if(typeof DEF[k]==='number')v=+v;
+ if(S[k]===v)return;S[k]=v;save();
+ if(k==='nm'){label();show();hint();sync();}else relayout();
+}));
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.t;S[k]=S[k]?0:1;save();relayout();}));
+$('flip').addEventListener('click',()=>{S.hb=S.hb?0:1;save();relayout();});
+size.addEventListener('input',()=>{S.size=(+size.value)/100;save();$('sizev').textContent=size.value+' %';releaseAll();layout();});
+vol.addEventListener('input',()=>{S.vol=+vol.value;save();if(master)master.gain.setTargetAtTime(S.vol,ctx.currentTime,.02);});
+$('gear').addEventListener('click',()=>{releaseAll();sync();sheet.hidden=false;});
+$('close').addEventListener('click',()=>{sheet.hidden=true;});
+sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.hidden=true;});
+$('stop').addEventListener('click',()=>{releaseAll();if(ctx&&master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(S.vol,ctx.currentTime);}});
+const fs=$('fs'),de=document.documentElement;
+if(!(de.requestFullscreen||de.webkitRequestFullscreen))fs.hidden=true;
+fs.addEventListener('click',()=>{
+ try{
+  if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else{const p=(de.requestFullscreen||de.webkitRequestFullscreen).call(de);if(p&&p.catch)p.catch(()=>{fs.textContent='Plein écran indisponible ici';});}
+ }catch(e){fs.textContent='Plein écran indisponible ici';}
+});
+
+/* ---------- Démarrage ---------- */
+const ro=new ResizeObserver(()=>layout());ro.observe(main);ro.observe(scroller);
+window.addEventListener('orientationchange',()=>setTimeout(layout,250));
+sync();show();layout();
+}
+</script>
+</body>
+</html>
