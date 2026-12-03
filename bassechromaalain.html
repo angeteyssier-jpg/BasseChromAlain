@@ -76,12 +76,14 @@ button{font:inherit;color:inherit}
 #start p{margin:0 0 26px;color:var(--mut);font-size:17px}
 #go{min-height:58px;padding:0 34px;border:0;border-radius:29px;background:var(--red);color:#fff;font-size:22px;font-weight:700;box-shadow:0 4px 0 #6e0817,0 10px 24px rgba(200,16,46,.35);cursor:pointer}
 #go:active{transform:translateY(2px);box-shadow:0 2px 0 #6e0817}
+.inst{display:block;margin:16px auto 0;min-height:48px;padding:0 22px;border-radius:24px;border:1px solid var(--ivory);background:transparent;font-size:18px;font-weight:600;cursor:pointer}
 </style>
 <div id="start">
  <div class="card">
   <h1>Basses d'accordéon chromatique</h1>
   <p>60 boutons, main gauche. Appuie et garde le doigt : la note tient. Plusieurs doigts à la fois. Fais défiler avec l'ascenseur sur le côté.</p>
   <button id="go">Toucher pour jouer</button>
+  <button class="inst" id="inst" hidden>Installer sur l'écran d'accueil</button>
  </div>
 </div>
 
@@ -113,11 +115,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);touch-action:pa
   <p class="hint">100 % : le clavier prend toute la largeur de l'écran.</p>
   <div class="row"><span>Ascenseur</span><div class="seg" data-k="side"><button data-v="g">À gauche</button><button data-v="d">À droite</button></div></div>
   <div class="row"><span>Noms</span><div class="seg" data-k="nm"><button data-v="abc">C D E</button><button data-v="lat">Do Ré Mi</button></div></div>
-  <div class="row"><span>Son</span><div class="seg" data-k="tim"><button data-v="acc">Accordéon</button><button data-v="doux">Doux</button></div></div>
+  <div class="row"><span>Son</span><div class="seg" data-k="tim"><button data-v="neo">Diato néo-trad</button><button data-v="doux">Doux</button></div></div>
   <div class="row"><span>Octave basses</span><div class="seg" data-k="ob"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
   <div class="row"><span>Octave accords</span><div class="seg" data-k="oc"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
   <div class="row"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Volume"></div>
   <div class="acts"><button id="fs">Plein écran</button><button id="stop">Tout couper</button></div>
+  <div class="row"><span>Écran d'accueil</span><p class="hint" id="insttxt"></p></div>
+  <button class="inst" id="inst2" hidden>Installer sur l'écran d'accueil</button>
   <p class="hint">Glisse d'un bouton à l'autre pour enchaîner sans relever le doigt. Basses simples de Mi2 à Ré♯3, boutons à deux notes de Mi3 à Ré♯4 (à l'octave 0). Le petit creux marque le Do de la rangée du milieu.</p>
  </div>
 </div>
@@ -142,9 +146,9 @@ CARTON.forEach((line,c)=>line.split(' ').forEach((s,r)=>{
 }));
 
 /* ---------- Réglages (hb/gd : symétries par rapport à la photo du carton) ---------- */
-const DEF={hb:0,gd:1,pay:0,size:1,side:'d',nm:'abc',tim:'acc',ob:0,oc:0,vol:.8};
+const DEF={hb:0,gd:0,pay:0,size:1,side:'d',nm:'abc',tim:'neo',ob:0,oc:0,vol:.8};
 const S={...DEF};
-const SKEY='basses-accordeon-v2';
+const SKEY='basses-accordeon-v3';
 try{const o=JSON.parse(localStorage.getItem(SKEY)||'{}');for(const k in DEF)if(k in o&&typeof o[k]===typeof DEF[k])S[k]=o[k];}catch(e){}
 const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S));}catch(e){}};
 const names=()=>S.nm==='lat'?LAT:ABC;
@@ -241,12 +245,15 @@ function initAudio(){
  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
  try{ctx=new AC({latencyHint:'interactive'});}catch(e){ctx=new AC();}
- const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4800;lp.Q.value=.5;
+ /* couleur « boisée » d'un diato néo-trad : corps dans le grave, un peu de mordant d'anche vers 1 kHz, aigus adoucis */
+ const bq=(type,f,g,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.gain.value=g;n.Q.value=q;return n;};
+ const body=bq('lowshelf',180,3,.7),bite=bq('peaking',1000,2.5,.9),lp=bq('lowpass',3600,0,.6);
  const cp=ctx.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=10;cp.ratio.value=8;cp.attack.value=.003;cp.release.value=.2;
  master=ctx.createGain();master.gain.value=S.vol;
- master.connect(lp);lp.connect(cp);cp.connect(ctx.destination);
+ master.connect(body);body.connect(bite);bite.connect(lp);lp.connect(cp);cp.connect(ctx.destination);
  const mk=(f,n)=>{const re=new Float32Array(n+1),im=new Float32Array(n+1);for(let k=1;k<=n;k++)im[k]=f(k);return ctx.createPeriodicWave(re,im);};
- waves.acc=mk(k=>Math.pow(k,-.75)*Math.exp(-(k-1)/22)*(k%2?1:.8),40);
+ /* anche libre : harmoniques riches, 2e et 3e harmoniques marquées */
+ waves.neo=mk(k=>Math.pow(k,-.85)*(1+.35*Math.exp(-((k-3)**2)/2))*Math.exp(-(k-1)/26),32);
  waves.doux=mk(k=>Math.pow(k,-1.8),10);
  const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0);
 }
@@ -256,12 +263,14 @@ const midi=(pc,ch)=>(ch?52+12*S.oc:40+12*S.ob)+((pc-4+12)%12);
 function startVoice(k){
  if(!ctx)return null;
  const t=ctx.currentTime,vg=ctx.createGain();
- vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(1,t+.018);vg.connect(master);
- const ranks=k.ch?[[0,.12,0],[12,.07,3]]:[[0,.26,0],[12,.15,4],[24,.06,-3]];
+ /* attaque au soufflet : montée rapide, léger appui, puis stabilisation */
+ vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(1.07,t+.03);vg.gain.setTargetAtTime(1,t+.03,.05);vg.connect(master);
+ /* accordage sec (pas de musette) : basses sur deux voix à l'octave + une pointe d'aigu pour les haut-parleurs de téléphone */
+ const ranks=k.ch?[[0,.13,0],[12,.05,.5]]:[[0,.26,0],[12,.2,.5],[24,.035,0]];
  const oscs=[];
  k.pcs.forEach(pc=>{const m=midi(pc,k.ch);ranks.forEach(([o,g,det])=>{
   const osc=ctx.createOscillator(),og=ctx.createGain();
-  osc.setPeriodicWave(waves[S.tim]||waves.acc);osc.frequency.value=hz(m+o);osc.detune.value=det;og.gain.value=g;
+  osc.setPeriodicWave(waves[S.tim]||waves.neo);osc.frequency.value=hz(m+o);osc.detune.value=det;og.gain.value=g;
   osc.connect(og);og.connect(vg);osc.start(t);oscs.push(osc);
  });});
  return{vg,oscs};
@@ -270,7 +279,7 @@ function stopVoice(v){
  if(!v)return;
  const t=ctx.currentTime,g=v.vg.gain;
  if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(t);else{const cur=g.value;g.cancelScheduledValues(t);g.setValueAtTime(cur,t);}
- g.setTargetAtTime(0,t,.03);
+ g.setTargetAtTime(0,t,.04);
  v.oscs.forEach(o=>{try{o.stop(t+.3);}catch(e){}});
  setTimeout(()=>{try{v.vg.disconnect();}catch(e){}},500);
 }
@@ -315,7 +324,55 @@ async function lock(){try{if('wakeLock' in navigator&&document.visibilityState==
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll();else if(started){lock();wake();}});
 window.addEventListener('blur',releaseAll);
 
-$('go').addEventListener('click',()=>{initAudio();wake();started=true;lock();$('start').hidden=true;});
+/* ---------- Installation sur l'écran d'accueil + plein écran ---------- */
+const standalone=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const web=/^https?:$/.test(location.protocol);
+function icon(n){
+ const c=document.createElement('canvas');c.width=c.height=n;
+ const g=c.getContext('2d'),s=n/512;
+ g.fillStyle='#0e0b0c';g.fillRect(0,0,n,n);
+ g.translate(256*s,256*s);g.scale(1.25,1.25);g.translate(-256*s,-278*s);
+ const P=[[176,150],[176,342],[336,406],[336,214]];
+ g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s));g.closePath();
+ g.fillStyle=g.strokeStyle='#241c1f';g.lineWidth=78*s;g.lineJoin='round';g.fill();g.stroke();
+ for(let j=0;j<3;j++)for(let i=0;i<4;i++){
+  const x=(176+80*j)*s,y=(150+32*j+64*i)*s,r=27*s,red=j===1&&i===1;
+  const gr=g.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r);
+  gr.addColorStop(0,red?'#ff4a5f':'#fffaf0');gr.addColorStop(1,red?'#8d0b20':'#cdc3b2');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+ }
+ return c.toDataURL('image/png');
+}
+if(web){
+ try{
+  const i192=icon(192),i512=icon(512);
+  const base=location.href.split('#')[0],scope=base.replace(/[^\/]*$/,'');
+  const man={name:'Basses accordéon chromatique',short_name:'Basses',start_url:base,scope,display:'fullscreen',background_color:'#0e0b0c',theme_color:'#0e0b0c',
+   icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+  const l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man));document.head.appendChild(l);
+  const a=document.createElement('link');a.rel='apple-touch-icon';a.href=icon(180);document.head.appendChild(a);
+ }catch(e){}
+}
+let bip=null;
+const instBtns=[$('inst'),$('inst2')];
+function instUI(){
+ const sa=standalone();
+ instBtns.forEach(b=>b.hidden=!bip||sa);
+ $('insttxt').textContent=sa?'Installée : elle s\'ouvre en plein écran depuis son icône.':
+  !web?'Pour l\'installer, ouvre la page depuis une adresse https (ton GitHub, par exemple). Depuis le fichier local, le téléphone ne propose pas l\'installation, mais le plein écran se met en route quand tu touches « Toucher pour jouer » (Android).':
+  bip?'Touche le bouton ci-dessous pour mettre l\'icône sur l\'écran d\'accueil.':
+  'Android (Chrome) : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ». iPhone (Safari) : bouton Partager puis « Sur l\'écran d\'accueil ».';
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instUI();});
+window.addEventListener('appinstalled',()=>{bip=null;instUI();});
+instBtns.forEach(b=>b.addEventListener('click',async()=>{if(!bip)return;try{bip.prompt();await bip.userChoice;}catch(e){}bip=null;instUI();}));
+instUI();
+
+$('go').addEventListener('click',()=>{
+ initAudio();wake();started=true;lock();$('start').hidden=true;
+ const d=document.documentElement,rf=d.requestFullscreen||d.webkitRequestFullscreen;
+ if(rf&&!standalone()&&!(document.fullscreenElement||document.webkitFullscreenElement)){try{const p=rf.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+});
 
 /* ---------- Barre et panneau de réglages ---------- */
 const sheet=$('sheet'),vol=$('vol'),size=$('size');
