@@ -1,0 +1,18 @@
+{
+  "id": "bassechromalain.html",
+  "name": "Basses accordéon chromatique",
+  "short_name": "Basses",
+  "description": "Clavier main gauche d'accordéon chromatique : basses et accords, plusieurs doigts à la fois.",
+  "lang": "fr",
+  "start_url": "bassechromalain.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0e0b0c",
+  "theme_color": "#0e0b0c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

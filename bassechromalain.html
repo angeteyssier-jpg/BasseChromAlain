@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Basses accordéon</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -326,42 +329,18 @@ window.addEventListener('blur',releaseAll);
 
 /* ---------- Installation sur l'écran d'accueil + plein écran ---------- */
 const standalone=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const web=/^https?:$/.test(location.protocol);
-function icon(n){
- const c=document.createElement('canvas');c.width=c.height=n;
- const g=c.getContext('2d'),s=n/512;
- g.fillStyle='#0e0b0c';g.fillRect(0,0,n,n);
- g.translate(256*s,256*s);g.scale(1.25,1.25);g.translate(-256*s,-278*s);
- const P=[[176,150],[176,342],[336,406],[336,214]];
- g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x*s,y*s):g.moveTo(x*s,y*s));g.closePath();
- g.fillStyle=g.strokeStyle='#241c1f';g.lineWidth=78*s;g.lineJoin='round';g.fill();g.stroke();
- for(let j=0;j<3;j++)for(let i=0;i<4;i++){
-  const x=(176+80*j)*s,y=(150+32*j+64*i)*s,r=27*s,red=j===1&&i===1;
-  const gr=g.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r);
-  gr.addColorStop(0,red?'#ff4a5f':'#fffaf0');gr.addColorStop(1,red?'#8d0b20':'#cdc3b2');
-  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
- }
- return c.toDataURL('image/png');
-}
-if(web){
- try{
-  const i192=icon(192),i512=icon(512);
-  const base=location.href.split('#')[0],scope=base.replace(/[^\/]*$/,'');
-  const man={name:'Basses accordéon chromatique',short_name:'Basses',start_url:base,scope,display:'fullscreen',background_color:'#0e0b0c',theme_color:'#0e0b0c',
-   icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
-  const l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man));document.head.appendChild(l);
-  const a=document.createElement('link');a.rel='apple-touch-icon';a.href=icon(180);document.head.appendChild(a);
- }catch(e){}
-}
+const web=location.protocol==='https:'||location.hostname==='localhost';
+/* manifest.json, icônes et sw.js sont des fichiers posés à côté de ce HTML dans le dépôt */
+if(web&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 let bip=null;
 const instBtns=[$('inst'),$('inst2')];
 function instUI(){
  const sa=standalone();
  instBtns.forEach(b=>b.hidden=!bip||sa);
  $('insttxt').textContent=sa?'Installée : elle s\'ouvre en plein écran depuis son icône.':
-  !web?'Pour l\'installer, ouvre la page depuis une adresse https (ton GitHub, par exemple). Depuis le fichier local, le téléphone ne propose pas l\'installation, mais le plein écran se met en route quand tu touches « Toucher pour jouer » (Android).':
+  !web?'Pour l\'installer, ouvre la page depuis son adresse https (GitHub Pages), avec manifest.json, sw.js et les icônes à côté. Depuis le fichier local, le téléphone ne propose pas l\'installation, mais le plein écran se met en route quand tu touches « Toucher pour jouer » (Android).':
   bip?'Touche le bouton ci-dessous pour mettre l\'icône sur l\'écran d\'accueil.':
-  'Android (Chrome) : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ». iPhone (Safari) : bouton Partager puis « Sur l\'écran d\'accueil ».';
+  'Chrome : menu ⋮ puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ». Samsung Internet : menu ≡ puis « Ajouter la page à » → « Écran d\'accueil ». iPhone (Safari) : Partager puis « Sur l\'écran d\'accueil ».';
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instUI();});
 window.addEventListener('appinstalled',()=>{bip=null;instUI();});
