@@ -1,11 +1,15 @@
 /* Service worker de bassechromalain.html
-   Réseau d'abord (tes mises à jour sur GitHub arrivent tout de suite),
-   copie en cache pour jouer sans connexion. */
-const CACHE = 'bassechromalain-v1';
+   Avec réseau : on demande toujours à GitHub si les fichiers ont changé (pas d'attente de 10 min),
+   puis on garde une copie. Sans réseau : on joue avec la copie gardée. */
+const CACHE = 'bassechromalain-v2';
 const FILES = ['bassechromalain.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -19,8 +23,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
+  const memeSite = new URL(r.url).origin === self.location.origin;
+  /* fichiers de l'appli : revérifiés auprès du serveur à chaque fois ; police Google : requête normale */
+  const requete = memeSite ? fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(r);
   e.respondWith(
-    fetch(r).then(resp => {
+    requete.then(resp => {
       if (resp && (resp.ok || resp.type === 'opaque')) {
         const copie = resp.clone();
         caches.open(CACHE).then(c => c.put(r, copie));
