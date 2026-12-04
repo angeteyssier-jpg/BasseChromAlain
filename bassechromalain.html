@@ -64,6 +64,7 @@ button{font:inherit;color:inherit}
 .ctl.rec{background:radial-gradient(circle at 40% 34%,#ff4a5f 0%,var(--red) 55%,#7d0a1c 100%);border-color:#ff8a98;color:#fff;animation:rec 1s ease-in-out infinite}
 @keyframes rec{50%{box-shadow:0 3px 0 #0a0708,0 0 0 7px rgba(200,16,46,.35)}}
 .ctl.ready,.ctl.playing{background:radial-gradient(circle at 40% 34%,#ffe3a6 0%,#e0b65a 55%,#8a6a22 100%);border-color:#ffe3a6;color:#2a1d05}
+.ctl.arm{border-color:var(--red);color:#ff4a5f;animation:rec 1s ease-in-out infinite}
 .ctl.off{opacity:.35}
 .ctl.tap{transform:scale(.9)}
 .k.on{background:radial-gradient(circle at 40% 34%,#ff4a5f 0%,var(--red) 55%,#7d0a1c 100%);color:#fff;transform:translateY(2px) scale(.95);box-shadow:0 1px 0 #5a0714,0 2px 6px rgba(0,0,0,.6),0 0 18px rgba(200,16,46,.55)}
@@ -135,7 +136,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);touch-action:pa
   <div class="acts"><button id="fs">Plein écran</button><button id="stop">Tout couper</button></div>
   <div class="row"><span>Écran d'accueil</span><p class="hint" id="insttxt"></p></div>
   <button class="inst" id="inst2" hidden>Installer sur l'écran d'accueil</button>
-  <p class="hint">Boucle (en haut et en bas, dans les coins vides) : 1er appui = enregistrement (rouge), 2e appui = boucle en mémoire (ambre), 3e appui = effacée. Le bouton ▶ la lit en boucle ; tu peux jouer par-dessus.</p>
+  <p class="hint">Boucle (en haut et en bas, dans les coins vides) : 1er appui = en attente (contour rouge), l'enregistrement démarre à la 1re note jouée (rouge) ; 2e appui = boucle en mémoire (ambre) ; 3e appui = effacée. Le bouton ▶ la lit en boucle ; tu peux jouer par-dessus.</p>
   <p class="hint">Glisse d'un bouton à l'autre pour enchaîner sans relever le doigt. Basses simples de Mi2 à Ré♯3, boutons à deux notes de Mi3 à Ré♯4 (à l'octave 0). Le petit creux marque le Do de la rangée du milieu.</p>
  </div>
 </div>
@@ -320,15 +321,16 @@ function pos(e){const r=board.getBoundingClientRect();return[e.clientX-r.left,e.
 /* ---------- Boucle : vide → enregistrement (rouge) → prête (ambre) → effacée ---------- */
 const LP={st:'vide',notes:[],len:0,t0:0,open:new Map(),play:false,base:0,cyc:0,idx:0,phase:0,voices:[],timers:[],lpc:new Array(keys.length).fill(0),iv:0,tk:0};
 const clock=()=>ctx?ctx.currentTime:performance.now()/1000;
-function recOn(i){if(LP.st==='rec')LP.open.set(i,clock()-LP.t0);}
+function recOn(i){
+ if(LP.st==='arme'){LP.st='rec';LP.t0=clock();LP.open.set(i,0);LP.iv=setInterval(renderCtl,100);renderCtl();return;}   /* la boucle démarre sur la 1re note */
+ if(LP.st==='rec')LP.open.set(i,clock()-LP.t0);
+}
 function recOff(i){if(LP.st==='rec'&&LP.open.has(i)){LP.notes.push({i,on:LP.open.get(i),off:clock()-LP.t0});LP.open.delete(i);}}
 function loopBtn(){
  if(!ctx)initAudio();wake();
- if(LP.st==='vide'){
-  LP.st='rec';LP.notes=[];LP.open.clear();LP.t0=clock();
-  cnt.forEach((c,i)=>{if(c>0)LP.open.set(i,0);});   /* touches déjà tenues : elles comptent dès le début */
-  LP.iv=setInterval(renderCtl,100);
- }else if(LP.st==='rec'){
+ if(LP.st==='vide'){LP.st='arme';LP.notes=[];LP.open.clear();}   /* en attente de la 1re note */
+ else if(LP.st==='arme'){LP.st='vide';}                         /* annulation avant d'avoir joué */
+ else if(LP.st==='rec'){
   const len=clock()-LP.t0;clearInterval(LP.iv);
   LP.open.forEach((on,i)=>LP.notes.push({i,on,off:len}));LP.open.clear();   /* touches encore tenues : coupées en fin de boucle */
   if(len<.3){LP.st='vide';LP.notes=[];}
@@ -379,10 +381,10 @@ function renderCtl(){
  ctls.forEach(c=>{
   const el=c.el;
   if(c.kind==='loop'){
-   el.className='ctl'+(LP.st==='rec'?' rec':LP.st==='prete'?' ready':'');
-   const lab=LP.st==='rec'?sec(clock()-LP.t0):LP.st==='prete'?sec(LP.len):'';
-   el.innerHTML=(LP.st==='rec'?ICON.rec:ICON.loop)+(lab?'<small>'+lab+'</small>':'');
-   el.setAttribute('aria-label',LP.st==='rec'?'Arrêter l\'enregistrement':LP.st==='prete'?'Effacer la boucle':'Enregistrer une boucle');
+   el.className='ctl'+(LP.st==='rec'?' rec':LP.st==='arme'?' arm':LP.st==='prete'?' ready':'');
+   const lab=LP.st==='rec'?sec(clock()-LP.t0):LP.st==='arme'?'attente':LP.st==='prete'?sec(LP.len):'';
+   el.innerHTML=(LP.st==='rec'||LP.st==='arme'?ICON.rec:ICON.loop)+(lab?'<small>'+lab+'</small>':'');
+   el.setAttribute('aria-label',LP.st==='rec'?'Arrêter l\'enregistrement':LP.st==='arme'?'Annuler : l\'enregistrement démarrera à la première note':LP.st==='prete'?'Effacer la boucle':'Enregistrer une boucle');
   }else{
    el.className='ctl'+(LP.st!=='prete'?' off':LP.play?' playing':'');
    el.innerHTML=LP.play?ICON.pause:ICON.play;
