@@ -69,6 +69,7 @@ button{font:inherit;color:inherit}
 .ctl.tap{transform:scale(.9)}
 .k.on{background:radial-gradient(circle at 40% 34%,#ff4a5f 0%,var(--red) 55%,#7d0a1c 100%);color:#fff;transform:translateY(2px) scale(.95);box-shadow:0 1px 0 #5a0714,0 2px 6px rgba(0,0,0,.6),0 0 18px rgba(200,16,46,.55)}
 .k span{display:block;white-space:nowrap}
+.k sup{font-size:.62em;line-height:0;vertical-align:.62em;margin-left:.03em}
 .ib:focus-visible,.seg button:focus-visible,.acts button:focus-visible,#go:focus-visible,#close:focus-visible{outline:2px solid #ff4a5f;outline-offset:2px}
 </style>
 <main id="app">
@@ -158,7 +159,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);touch-action:pa
   <div class="row"><span>Taille des boutons <output id="sizev"></output></span><input type="range" id="size" min="40" max="100" step="5" aria-label="Taille des boutons"></div>
   <p class="hint">100 % : le clavier prend toute la largeur de l'écran.</p>
   <div class="row"><span>Ascenseur</span><div class="seg" data-k="side"><button data-v="g">À gauche</button><button data-v="d">À droite</button></div></div>
-  <div class="row"><span>Noms</span><div class="seg" data-k="nm"><button data-v="abc">C D E</button><button data-v="lat">Do Ré Mi</button></div></div>
+  <div class="row"><span>Noms</span><div class="seg"><div class="seg" data-k="nm" style="flex:1 1 100%"><button data-v="abc">C D E</button><button data-v="lat">Do Ré Mi</button></div><button data-t="deg" style="flex:1 1 100%">Degrés (1, 2, 3⁻…)</button></div></div>
+  <p class="hint">Degrés : en revenant au clavier, la 1re basse touchée devient la fondamentale (1) ; les 3 rangées de basses affichent alors les degrés. Pour changer de fondamentale, rouvre et referme les réglages.</p>
   <div class="row"><span>Son</span><div class="seg" data-k="tim"><button data-v="neo">Diato néo-trad</button><button data-v="doux">Doux</button></div></div>
   <div class="row"><span>Octave basses</span><div class="seg" data-k="ob"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
   <div class="row"><span>Octave accords</span><div class="seg" data-k="oc"><button data-v="-1">−1</button><button data-v="0">0</button><button data-v="1">+1</button></div></div>
@@ -191,7 +193,7 @@ CARTON.forEach((line,c)=>line.split(' ').forEach((s,r)=>{
 }));
 
 /* ---------- Réglages (hb/gd : symétries par rapport à la photo du carton) ---------- */
-const DEF={hb:0,gd:0,pay:0,size:1,side:'d',nm:'abc',tim:'neo',ob:0,oc:0,vol:.8,nrep:8};
+const DEF={hb:0,gd:0,pay:0,size:1,side:'d',nm:'abc',tim:'neo',ob:0,oc:0,vol:.8,nrep:8,deg:0};
 const S={...DEF};
 const SKEY='basses-accordeon-v3';
 try{const o=JSON.parse(localStorage.getItem(SKEY)||'{}');for(const k in DEF)if(k in o&&typeof o[k]===typeof DEF[k])S[k]=o[k];}catch(e){}
@@ -238,13 +240,21 @@ function layout(){
  ctls.forEach(c=>{const[gx,gy]=tf(c);const d=c.sz?c.sz*u:CD;c.x=ox+gx*sx;c.y=oy+gy*sy;c.r=d/2;const s=c.el.style;s.width=s.height=d+'px';s.left=(c.x-c.r)+'px';s.top=(c.y-c.r)+'px';s.fontSize=(CD*.2)+'px';});
  label();drawPlate(W,bh);syncThumb();hint();
 }
+/* degrés par rapport à la fondamentale (0 à 11 demi-tons) */
+const DEG=['1','2°','2','3<sup>−</sup>','3','4','5<sup>−</sup>','5','5<sup>+</sup>','6','7<sup>−</sup>','7'];
+let tonic=null;   /* fondamentale choisie par la 1re basse touchée en revenant au clavier */
 function label(){
- const D=R*2;
+ const D=R*2,dg=S.deg&&tonic!==null;
  keys.forEach(k=>{
-  const nm=k.pcs.map(p=>names()[p]),st=k.ch&&S.nm==='lat';
+  const st=k.ch&&S.nm==='lat';
   k.el.classList.toggle('st',st);
-  k.el.innerHTML=nm.map(n=>'<span>'+n+'</span>').join('');
-  k.el.style.fontSize=(D*(k.ch?(st?.25:.3):(S.nm==='lat'?.3:.4)))+'px';
+  if(dg&&!k.ch){
+   k.el.innerHTML='<span>'+DEG[(k.pcs[0]-tonic+12)%12]+'</span>';
+   k.el.style.fontSize=(D*.42)+'px';
+  }else{
+   k.el.innerHTML=k.pcs.map(p=>'<span>'+names()[p]+'</span>').join('');
+   k.el.style.fontSize=(D*(k.ch?(st?.25:.3):(S.nm==='lat'?.3:.4)))+'px';
+  }
  });
 }
 function drawPlate(W,H){
@@ -341,13 +351,18 @@ function stopVoice(v,at){
 
 /* ---------- Appuis multiples ---------- */
 const cnt=new Array(keys.length).fill(0),vox=new Array(keys.length).fill(null),active=new Map();
-function press(i){if(cnt[i]++===0){keys[i].el.classList.add('on');vox[i]=startVoice(keys[i]);recOn(i);show();}}
+function press(i){
+ if(cnt[i]++===0){
+  if(S.deg&&tonic===null&&!keys[i].ch){tonic=keys[i].pcs[0];label();}   /* 1re basse touchée = fondamentale */
+  keys[i].el.classList.add('on');vox[i]=startVoice(keys[i]);recOn(i);show();
+ }
+}
 function release(i){if(cnt[i]>0&&--cnt[i]===0){keys[i].el.classList.remove('on');stopVoice(vox[i]);vox[i]=null;recOff(i);show();}}
 function releaseAll(){active.clear();cnt.forEach((c,i)=>{if(c>0){cnt[i]=1;release(i);}});}
 function show(){
  const on=keys.filter((k,i)=>cnt[i]>0);
  readout.classList.toggle('play',on.length>0);
- if(!on.length)readout.innerHTML='<b>Basses</b>accordéon';
+ if(!on.length)readout.innerHTML=!S.deg?'<b>Basses</b>accordéon':tonic===null?'<b>Degrés</b>touche la fondamentale':'<b>Degrés</b>fondamentale '+names()[tonic];
  else readout.textContent=on.map(k=>k.pcs.map(p=>names()[p]).join(' ')).join(' · ');
 }
 function near(x,y){let bi=-1,bd=1e9;for(let i=0;i<keys.length;i++){const d=Math.hypot(keys[i].x-x,keys[i].y-y);if(d<bd){bd=d;bi=i;}}return[bi,bd];}
@@ -613,13 +628,15 @@ document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',
  if(S[k]===v)return;S[k]=v;save();
  if(k==='nm'){label();show();hint();sync();}else relayout();
 }));
-document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.t;S[k]=S[k]?0:1;save();relayout();}));
+document.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.t;S[k]=S[k]?0:1;save();if(k==='deg')tonic=null;relayout();show();}));
 $('flip').addEventListener('click',()=>{S.hb=S.hb?0:1;save();relayout();});
 size.addEventListener('input',()=>{S.size=(+size.value)/100;save();$('sizev').textContent=size.value+' %';releaseAll();layout();});
 vol.addEventListener('input',()=>{S.vol=+vol.value;save();if(master)master.gain.setTargetAtTime(S.vol,ctx.currentTime,.02);});
 $('gear').addEventListener('click',()=>{releaseAll();sync();sheet.hidden=false;});
-$('close').addEventListener('click',()=>{sheet.hidden=true;});
-sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.hidden=true;});
+/* en revenant au clavier avec les degrés : la prochaine basse touchée sera la fondamentale */
+function closeSheet(){sheet.hidden=true;if(S.deg){tonic=null;label();show();}}
+$('close').addEventListener('click',closeSheet);
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet();});
 $('stop').addEventListener('click',()=>{releaseAll();loopPause();renderCtl();if(ctx&&master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(S.vol,ctx.currentTime);}});
 const fs=$('fs'),de=document.documentElement;
 if(!(de.requestFullscreen||de.webkitRequestFullscreen))fs.hidden=true;
