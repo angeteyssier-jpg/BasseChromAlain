@@ -69,7 +69,8 @@ button{font:inherit;color:inherit}
 .ctl.tap{transform:scale(.9)}
 .k.on{background:radial-gradient(circle at 40% 34%,#ff4a5f 0%,var(--red) 55%,#7d0a1c 100%);color:#fff;transform:translateY(2px) scale(.95);box-shadow:0 1px 0 #5a0714,0 2px 6px rgba(0,0,0,.6),0 0 18px rgba(200,16,46,.55)}
 .k span{display:block;white-space:nowrap}
-.k sup{font-size:.62em;line-height:0;vertical-align:.62em;margin-left:.03em}
+.k sup{font-size:1.05em;font-weight:800;line-height:0;vertical-align:.36em;margin-left:.03em}
+.k i.o{display:inline-block;width:.46em;height:.46em;border:.12em solid currentColor;border-radius:50%;vertical-align:.32em;margin-left:.06em}
 .ib:focus-visible,.seg button:focus-visible,.acts button:focus-visible,#go:focus-visible,#close:focus-visible{outline:2px solid #ff4a5f;outline-offset:2px}
 </style>
 <main id="app">
@@ -241,7 +242,7 @@ function layout(){
  label();drawPlate(W,bh);syncThumb();hint();
 }
 /* degrés par rapport à la fondamentale (0 à 11 demi-tons) */
-const DEG=['1','2°','2','3<sup>−</sup>','3','4','5<sup>−</sup>','5','5<sup>+</sup>','6','7<sup>−</sup>','7'];
+const DEG=['1','2<i class="o"></i>','2','3<sup>−</sup>','3','4','5<sup>−</sup>','5','5<sup>+</sup>','6','7<sup>−</sup>','7'];
 let tonic=null;   /* fondamentale choisie par la 1re basse touchée en revenant au clavier */
 function label(){
  const D=R*2,dg=S.deg&&tonic!==null;
